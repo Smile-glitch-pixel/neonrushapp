@@ -4278,15 +4278,22 @@ export default function NeonRush() {
                     const owned = prog.owned.includes(sk.id);
                     const eq = prog.equipped === sk.id;
                     const rc = RARITY_COLOR[sk.rarity];
+                    const isDronePrime = sk.id === "drone";
                     return (
                       <div
                         key={sk.id}
-                        className={`rounded-xl border p-3 ${owned ? "" : "opacity-45"}`}
+                        className={`rounded-xl border p-3 relative ${owned ? "" : "opacity-45"}`}
                         style={{
                           borderColor: `${rc}55`,
                           background: `linear-gradient(180deg, ${rc}10, rgba(0,0,0,0.35))`,
                         }}
                       >
+                        {isDronePrime && (
+                          <div className="skin-collab-badge" aria-label={tr("skinCollabBadge")}>
+                            <span aria-hidden="true">🔗</span>
+                            {tr("skinCollabBadge")}
+                          </div>
+                        )}
                         <div
                           className={`skin-preview ${sk.id === "jackolantern" ? "skin-preview--pumpkin" : `skin-preview--${sk.rarity}`} mx-auto h-12 w-12`}
                           style={{
@@ -4331,6 +4338,11 @@ export default function NeonRush() {
                           ⚡ {Math.round(SKIN_POWER_BALANCE[sk.rarity].strength * 100)}% ·{" "}
                           {SKIN_POWER_BALANCE[sk.rarity].durationMs / 1000}s
                         </div>
+                        {isDronePrime && (
+                          <div className="mt-1 text-center text-[8px] font-medium uppercase tracking-wider text-glow-cyan/80">
+                            {tr("skinCollabPartner")}
+                          </div>
+                        )}
                         <button
                           onClick={() => equipSkin(sk.id)}
                           disabled={!owned || eq}
@@ -4338,6 +4350,17 @@ export default function NeonRush() {
                         >
                           {eq ? tr("equipped") : owned ? tr("equip") : tr("notOwnedYet")}
                         </button>
+                        {isDronePrime && (
+                          <button
+                            type="button"
+                            onClick={() => window.open("https://jeudrone.vercel.app", "_blank", "noopener,noreferrer")}
+                            className="collab-discover-btn"
+                            aria-label={tr("skinCollabDiscover")}
+                          >
+                            <span aria-hidden="true">🔗</span>
+                            {tr("skinCollabDiscover")}
+                          </button>
+                        )}
                       </div>
                     );
                   })}
