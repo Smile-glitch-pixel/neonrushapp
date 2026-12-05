@@ -41,7 +41,8 @@ export type SkinId =
   | "abyss"
   | "genesis"
   | "jackolantern"
-  | "wraith";
+  | "wraith"
+  | "drone";
 
 export type Rarity = "common" | "rare" | "epic" | "legendary" | "mythic" | "exclusive";
 export type GameMode = "classic" | "hardcore" | "zen" | "blitz" | "surge" | "treasure";
@@ -57,7 +58,7 @@ export type Skin = {
   eventOnly?: boolean;
 };
 
-export type SkinPowerId = "magnet" | "combo" | "lucky" | "guardian" | "score";
+export type SkinPowerId = "magnet" | "combo" | "lucky" | "guardian" | "score" | "cosmetic";
 export type BackgroundStyleId = "default" | "nebula" | "aurora" | "sunset";
 export type OrbStyleId = "cyan" | "gold" | "rose" | "jade";
 export type SpikeStyleId = "neon" | "crystal" | "flame" | "void";
@@ -135,6 +136,7 @@ const SKIN_POWER_BY_ID: Partial<Record<SkinId, SkinPowerId>> = {
   arcane: "score",
   spectre: "score",
   quantum: "score",
+  drone: "cosmetic",
 };
 
 export const skinPowerFor = (id: SkinId): SkinPowerId => SKIN_POWER_BY_ID[id] ?? "score";
@@ -471,6 +473,14 @@ export const SKINS: Skin[] = [
     name: "Genesis",
     price: 0,
     colors: ["#ffffff", "#ffd0f0", "#200040"],
+    rarity: "mythic",
+    chestOnly: true,
+  },
+  {
+    id: "drone",
+    name: "Drone Prime",
+    price: 0,
+    colors: ["#00f3ff", "#7c3aed", "#0d0d1a"],
     rarity: "mythic",
     chestOnly: true,
   },

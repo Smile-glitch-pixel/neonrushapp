@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, type RealtimeChannel } from "@/integrations/supabase/client";
 import {
   duoCreateRoom,
   duoJoinRoom,
@@ -30,6 +30,19 @@ import {
 } from "@/lib/duo.functions";
 
 export type DuoCoopResult = DuoCoopSummary;
+
+export type OrbData = {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  color: string;
+  kind: "orb" | "bonusOrb";
+  angle: number;
+  spin: number;
+};
 
 export function useDuo(opts: {
   userId: string | null;
@@ -69,6 +82,10 @@ export function useDuo(opts: {
   const roomIdRef = useRef<string | null>(null);
   roomIdRef.current = room?.id ?? null;
 
+  // Orb sync: broadcast channel + callback ref
+  const orbChannelRef = useRef<RealtimeChannel | null>(null);
+  const onOrbCreatedRef = useRef<(orb: OrbData) => void>(null);
+
   const refresh = useCallback(async () => {
     const id = roomIdRef.current;
     if (!id) return;
@@ -103,8 +120,19 @@ export function useDuo(opts: {
             { event: "*", schema: "public", table: "rooms", filter: `id=eq.${id}` },
             () => refresh(),
           )
+          .on("broadcast", { event: "orb_created" }, (payload) => {
+            if (onOrbCreatedRef.current) onOrbCreatedRef.current(payload.payload as OrbData);
+          })
           .subscribe()
       : null;
+    orbChannelRef.current = ch;
+    console.log("[DUO-CHANNEL-INIT]", {
+      roomId: id,
+      userId,
+      deviceId,
+      hasChannel: !!ch,
+      channelState: ch?.state
+    });
     const poll = window.setInterval(refresh, 2000);
     return () => {
       if (ch) supabase.removeChannel(ch);
@@ -158,6 +186,7 @@ export function useDuo(opts: {
       setError("AUTH_REQUIRED");
       return;
     }
+    console.log("[CREATE_ROOM_PAYLOAD]", { deviceId });
     const r = await run(() =>
       userId
         ? createFn({ data: { display_name: displayName, equipped_skin: equippedSkin } })
@@ -317,6 +346,16 @@ export function useDuo(opts: {
   const partner =
     room?.players.find((p) => (userId ? p.user_id !== userId : p.device_id !== deviceId)) ?? null;
   const isHost = !!room && (userId ? room.host_id === userId : room.host_device_id === deviceId);
+
+  console.log("[IS_HOST_DEBUG]", {
+    isHost,
+    hostId: room?.host_id,
+    hostDeviceId: room?.host_device_id,
+    userId,
+    deviceId,
+    roomId: room?.id
+  });
+
   const teamScore = room ? room.players.reduce((sum, p) => sum + (p.score || 0), 0) : 0;
   const partnerDown = partner?.state === "down";
   const iAmDown = me?.state === "down";
@@ -343,5 +382,15 @@ export function useDuo(opts: {
     endRun,
     leave,
     refresh,
+    sendOrb: (orb: OrbData) => {
+      orbChannelRef.current?.send({
+        type: "broadcast",
+        event: "orb_created",
+        payload: orb,
+      });
+    },
+    onOrbCreated: (cb: (orb: OrbData) => void) => {
+      onOrbCreatedRef.current = cb;
+    },
   };
 }

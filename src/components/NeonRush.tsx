@@ -463,6 +463,7 @@ class AudioEngine {
 /* ----------------------------- Types ----------------------------- */
 type Vec = { x: number; y: number };
 type Entity = Vec & {
+  id: string;
   vx: number;
   vy: number;
   r: number;
@@ -575,6 +576,7 @@ const SKIN_POWER_UI: Record<SkinPowerId, { key: string; icon: string }> = {
   lucky: { key: "skinPowerLucky", icon: "✧" },
   guardian: { key: "skinPowerShield", icon: "⬡" },
   score: { key: "skinPowerScore", icon: "◇" },
+  cosmetic: { key: "skinPowerCosmetic", icon: "✨" },
 };
 /* ----------------------------- Component ----------------------------- */
 export default function NeonRush() {
@@ -1409,6 +1411,38 @@ export default function NeonRush() {
     setTimeout(() => setToast(""), 2600);
   }, [duo.result, duo.room]);
 
+  // Orb sync: receive orbs from host via Realtime broadcast
+  useEffect(() => {
+    if (!duo.onOrbCreated) return;
+    const cleanup = duo.onOrbCreated((orb) => {
+      const s = stateRef.current;
+      if (!s.duo) return;
+      if (duo.isHost) return; // host already created it locally
+      // Avoid duplicates
+      if (s.entities.some((e) => e.id === orb.id)) return;
+      console.log("[ORB-GUEST-RECEIVE]", orb);
+      s.entities.push({
+        id: orb.id,
+        x: orb.x,
+        y: orb.y,
+        vx: orb.vx,
+        vy: orb.vy,
+        r: orb.r,
+        life: 0,
+        maxLife: 0,
+        kind: orb.kind,
+        color: orb.color,
+        angle: orb.angle,
+        spin: orb.spin,
+      });
+      console.log("[ORB-GUEST-CREATE] added to entities, total:", s.entities.length);
+    });
+    return () => {
+      // Note: duo.onOrbCreated doesn't return a cleanup function in current implementation
+      // The ref is overwritten on next call
+    };
+  }, [duo]);
+
   // Input — joystick virtuel (apparaît là où on appuie) + clavier WASD/flèches en parallèle
   const JOY_R = 58; // rayon du joystick en px écran
   const joyRef = useRef<{ id: number; ox: number; oy: number; dx: number; dy: number } | null>(
@@ -1544,6 +1578,55 @@ export default function NeonRush() {
     };
   }, []);
 
+  // Prevent context menu and zoom shortcuts ONLY during active gameplay
+  useEffect(() => {
+    console.log("[RUNNING_STATE]", running);
+    console.log("[EFFECT_RUNNING_CHANGED]", { running });
+    if (!running) {
+      console.log("[EFFECT_CLEANUP_RUNNING_FALSE]");
+      return;
+    }
+
+    const canvas = canvasRef.current!;
+
+    // Block context menu on canvas (Firefox fix: also on window as fallback)
+    const preventContextMenu = (e: MouseEvent) => {
+      console.log("[CONTEXTMENU_TRIGGERED]");
+      console.log("[CONTEXTMENU_BLOCKED]", { target: e.target, type: e.type });
+      e.preventDefault();
+    };
+    canvas.addEventListener("contextmenu", preventContextMenu);
+    window.addEventListener("contextmenu", preventContextMenu);
+
+    // Block zoom: Ctrl + wheel, Ctrl + +, Ctrl + -, Ctrl + 0
+    const preventZoomWheel = (e: WheelEvent) => {
+      console.log("[WHEEL_TRIGGERED]", e.ctrlKey);
+      if (e.ctrlKey) {
+        console.log("[ZOOM_WHEEL_BLOCKED]", { ctrlKey: e.ctrlKey, deltaY: e.deltaY });
+        e.preventDefault();
+      }
+    };
+    const preventZoomKeys = (e: KeyboardEvent) => {
+      console.log("[KEY_TRIGGERED]", e.key, e.ctrlKey);
+      if (e.ctrlKey && (e.key === "=" || e.key === "+" || e.key === "-" || e.key === "0")) {
+        console.log("[ZOOM_KEY_BLOCKED]", e.key);
+        e.preventDefault();
+      }
+    };
+
+    console.log("[EFFECT_LISTENERS_ADDED]");
+    window.addEventListener("wheel", preventZoomWheel, { passive: false });
+    window.addEventListener("keydown", preventZoomKeys);
+
+    return () => {
+      console.log("[EFFECT_CLEANUP]");
+      canvas.removeEventListener("contextmenu", preventContextMenu);
+      window.removeEventListener("contextmenu", preventContextMenu);
+      window.removeEventListener("wheel", preventZoomWheel);
+      window.removeEventListener("keydown", preventZoomKeys);
+    };
+  }, [running]);
+
   // Resize
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -1675,6 +1758,10 @@ export default function NeonRush() {
     let last = performance.now();
 
     const spawn = () => {
+      console.log("[SPAWN-CALLED]", { running: s.running, duo: s.duo, isHost: duo.isHost, t: s.t, lastSpawn: s.lastSpawn });
+      // Only host spawns entities in duo mode
+      if (s.duo && !duo.isHost) return;
+
       const edge = Math.floor(Math.random() * 4);
       let x = 0,
         y = 0;
@@ -1717,27 +1804,57 @@ export default function NeonRush() {
         !s.duo && !isHazard && Math.random() < (s.mode === "treasure" ? 0.34 : 0.055);
       const orbStyle = visualStyle("orb", s.orbStyle);
       const spikeStyle = visualStyle("spikes", s.spikeStyle);
-      s.entities.push({
+
+      const entityId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      const kind = isHazard ? "hazard" : isBonusOrb ? "bonusOrb" : "orb";
+      const color = isHazard
+        ? s.halloween
+          ? "#b05cff"
+          : spikeStyle.colors[0]!
+        : isBonusOrb
+          ? s.mode === "treasure"
+            ? "#72f7ff"
+            : "#ffcc4d"
+          : orbStyle.colors[0]!;
+      const r = isHazard ? rand(15, 28) : rand(7, 11);
+      const angle = rand(0, Math.PI * 2);
+      const spin = rand(-0.05, 0.05);
+      const vx = (dx / len) * speed;
+      const vy = (dy / len) * speed;
+
+      const entity = {
+        id: entityId,
         x,
         y,
-        vx: (dx / len) * speed,
-        vy: (dy / len) * speed,
-        r: isHazard ? rand(15, 28) : rand(7, 11),
+        vx,
+        vy,
+        r,
         life: 0,
         maxLife: 0,
-        kind: isHazard ? "hazard" : isBonusOrb ? "bonusOrb" : "orb",
-        color: isHazard
-          ? s.halloween
-            ? "#b05cff"
-            : spikeStyle.colors[0]!
-          : isBonusOrb
-            ? s.mode === "treasure"
-              ? "#72f7ff"
-              : "#ffcc4d"
-            : orbStyle.colors[0]!,
-        angle: rand(0, Math.PI * 2),
-        spin: rand(-0.05, 0.05),
-      });
+        kind,
+        color,
+        angle,
+        spin,
+      };
+      s.entities.push(entity);
+
+      // Broadcast orb to guest (only orbs, not hazards)
+      if (s.duo && duo.isHost && duo.sendOrb && (kind === "orb" || kind === "bonusOrb")) {
+        console.log("[ORB-HOST-SPAWN]", entity);
+        duo.sendOrb({
+          id: entityId,
+          x,
+          y,
+          vx,
+          vy,
+          r,
+          color,
+          kind,
+          angle,
+          spin,
+        });
+        console.log("[ORB-HOST-SENT]", entityId);
+      }
     };
     const spawnPower = () => {
       const def = rollPower();
@@ -1887,6 +2004,9 @@ export default function NeonRush() {
         s.skinPowerTimer = duration;
         s.powers.shield = duration;
         setPowers({ ...s.powers });
+      } else if (s.skinPower === "cosmetic") {
+        s.skinPowerTimer = duration;
+        // No gameplay effects - purely visual/audio feedback
       } else {
         const bonus = Math.round(60 + balance.strength * (80 + s.combo * 18));
         s.score += bonus;

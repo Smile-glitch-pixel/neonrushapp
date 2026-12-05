@@ -82,6 +82,39 @@
       radial-gradient(ellipse at 80% 90%, oklch(0.35 0.22 200 / 0.35), transparent 55%),
       linear-gradient(180deg, oklch(0.1 0.04 280), oklch(0.06 0.03 285));
   }
+
+  /* ===== UX IMPROVEMENTS: Prevent unwanted interactions (global, game is fullscreen) ===== */
+
+  /* Disable text selection everywhere — no conditional class needed */
+  html, body, #root, canvas {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+  }
+
+  /* Prevent touch callout (iOS) and tap highlight (all WebKit) */
+  * {
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    tap-highlight-color: transparent;
+  }
+
+  /* Disable all touch gestures (pan, zoom, double-tap) — game uses canvas pointer events */
+  html, body {
+    touch-action: none;
+  }
+
+  /* Prevent mobile text size adjustment on rotation */
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Canvas explicit: no native gestures, no context menu via CSS (JS handles contextmenu) */
+  canvas {
+    touch-action: none;
+  }
 }
 
 @utility text-glow-cyan {

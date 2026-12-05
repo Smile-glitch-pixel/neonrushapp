@@ -19,11 +19,17 @@ const rnd = () => {
 export function getDeviceId(): string {
   try {
     const cur = window.localStorage.getItem(KEY);
-    if (cur && cur.length >= 16 && cur.length <= 64) return cur;
+    if (cur && cur.length >= 16 && cur.length <= 64) {
+      console.log("[DEVICE_ID]", { source: "localStorage", deviceId: cur });
+      return cur;
+    }
     const id = `${rnd()}${rnd()}`.slice(0, 48);
     window.localStorage.setItem(KEY, id);
+    console.log("[DEVICE_ID]", { source: "generated", deviceId: id });
     return id;
   } catch {
-    return `${rnd()}${rnd()}`.slice(0, 48);
+    const id = `${rnd()}${rnd()}`.slice(0, 48);
+    console.log("[DEVICE_ID]", { source: "generated (catch)", deviceId: id });
+    return id;
   }
 }

@@ -396,6 +396,192 @@ export const jackolanternRenderer: SkinRenderer = ({ ctx, x, y, size, time, colo
   ctx.globalAlpha = 1;
 };
 
+// --- DRONE PRIME (Mythic - Cybernetic/Drone) ---
+export const droneRenderer: SkinRenderer = ({ ctx, x, y, size, time, colors, isGhost, isDown }) => {
+  const alpha = isGhost ? 0.5 : (isDown ? 0.6 : 1);
+  ctx.globalAlpha = alpha;
+
+  // Multi-layer cybernetic aura
+  for (let i = 0; i < 3; i++) {
+    const auraRadius = size * (1.6 + i * 0.4);
+    const pulse = 1 + Math.sin(time * 0.003 + i) * 0.08;
+    const g = ctx.createRadialGradient(x, y, auraRadius * 0.5, x, y, auraRadius * pulse);
+    g.addColorStop(0, colors.primary + '33');
+    g.addColorStop(0.5, colors.secondary + '11');
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, auraRadius * pulse, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Hexagonal scanning rings (rotating)
+  ctx.save();
+  ctx.translate(x, y);
+  for (let ring = 0; ring < 2; ring++) {
+    ctx.save();
+    ctx.rotate(time * 0.0008 * (ring === 0 ? 1 : -1.5) + ring * Math.PI / 3);
+    for (let h = 0; h < 6; h++) {
+      ctx.save();
+      ctx.rotate(h * Math.PI / 3);
+      const scanPhase = (time * 0.004 + ring) % (Math.PI * 2);
+      const scanWidth = Math.abs(Math.sin(scanPhase)) * 0.5 + 0.1;
+      const grad = ctx.createLinearGradient(-size * 2, 0, size * 2, 0);
+      grad.addColorStop(0, 'transparent');
+      grad.addColorStop(0.5 - scanWidth, colors.primary + '00');
+      grad.addColorStop(0.5, colors.primary);
+      grad.addColorStop(0.5 + scanWidth, colors.secondary);
+      grad.addColorStop(1, 'transparent');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-size * 2, -size * 0.15);
+      ctx.lineTo(size * 2, -size * 0.15);
+      ctx.lineTo(size * 2, size * 0.15);
+      ctx.lineTo(-size * 2, size * 0.15);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Drone core - hexagonal with pulsing sensor
+  const corePulse = 1 + Math.sin(time * 0.006) * 0.12;
+  const coreSize = size * 0.45 * corePulse;
+
+  // Core glow
+  const coreGlow = ctx.createRadialGradient(x, y, 0, x, y, coreSize * 2.5);
+  coreGlow.addColorStop(0, colors.primary);
+  coreGlow.addColorStop(0.3, colors.secondary);
+  coreGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = coreGlow;
+  ctx.beginPath();
+  ctx.arc(x, y, coreSize * 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hexagonal core body
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(time * 0.0004);
+  const hexGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, coreSize);
+  hexGrad.addColorStop(0, colors.primary);
+  hexGrad.addColorStop(0.5, colors.secondary);
+  hexGrad.addColorStop(1, colors.accent);
+  ctx.fillStyle = hexGrad;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2;
+    const px = Math.cos(angle) * coreSize;
+    const py = Math.sin(angle) * coreSize;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Inner sensor (rotating triangle)
+  ctx.rotate(-time * 0.002);
+  ctx.fillStyle = colors.accent;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const angle = (i / 3) * Math.PI * 2 - Math.PI / 2;
+    const px = Math.cos(angle) * coreSize * 0.55;
+    const py = Math.sin(angle) * coreSize * 0.55;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Central dot
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, 0, coreSize * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Outer hexagonal frame (static, glowing edges)
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineWidth = Math.max(1.5, size * 0.08);
+  ctx.strokeStyle = colors.primary;
+  ctx.shadowColor = colors.primary;
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2 - Math.PI / 6;
+    const px = Math.cos(angle) * size * 1.15;
+    const py = Math.sin(angle) * size * 1.15;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Corner brackets (drone styling)
+  ctx.strokeStyle = colors.secondary;
+  ctx.lineWidth = Math.max(1, size * 0.06);
+  ctx.lineCap = 'square';
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2 - Math.PI / 6;
+    const r = size * 1.15;
+    const px = Math.cos(angle) * r;
+    const py = Math.sin(angle) * r;
+    const bracketLen = size * 0.22;
+    // Outer brackets
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + Math.cos(angle) * bracketLen, py + Math.sin(angle) * bracketLen);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Orbiting data nodes (4 nodes)
+  for (let i = 0; i < 4; i++) {
+    const angle = time * 0.0015 + i * Math.PI / 2;
+    const orbitR = size * 1.45;
+    const nx = x + Math.cos(angle) * orbitR;
+    const ny = y + Math.sin(angle) * orbitR;
+    const nodePulse = 1 + Math.sin(time * 0.01 + i) * 0.3;
+    const nodeR = size * 0.1 * nodePulse;
+
+    const nodeGlow = ctx.createRadialGradient(nx, ny, 0, nx, ny, nodeR * 3);
+    nodeGlow.addColorStop(0, colors.accent);
+    nodeGlow.addColorStop(1, 'transparent');
+    ctx.fillStyle = nodeGlow;
+    ctx.beginPath();
+    ctx.arc(nx, ny, nodeR * 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = colors.accent;
+    ctx.beginPath();
+    ctx.arc(nx, ny, nodeR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Scanning beam (single directional sweep)
+  const sweepAngle = (time * 0.002) % (Math.PI * 2);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(sweepAngle);
+  const sweepGrad = ctx.createLinearGradient(0, 0, size * 2, 0);
+  sweepGrad.addColorStop(0, colors.primary + '00');
+  sweepGrad.addColorStop(0.3, colors.primary + '44');
+  sweepGrad.addColorStop(0.7, colors.secondary + '66');
+  sweepGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = sweepGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -size * 0.08);
+  ctx.lineTo(size * 2.2, -size * 0.08);
+  ctx.lineTo(size * 2.2, size * 0.08);
+  ctx.lineTo(0, size * 0.08);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.globalAlpha = 1;
+};
+
 // --- REINDEER (Noël) ---
 export const reindeerRenderer: SkinRenderer = ({ ctx, x, y, size, time, colors, isGhost, isDown }) => {
   const alpha = isGhost ? 0.4 : (isDown ? 0.5 : 1);
@@ -469,6 +655,8 @@ export const skinRenderers: Record<string, SkinRenderer> = {
   // Skins événementiels
   jackolantern: jackolanternRenderer,
   reindeer: reindeerRenderer,
+  // Mythic specials
+  drone: droneRenderer,
 };
 
 /** Récupère le renderer pour une rareté/skin donné */
